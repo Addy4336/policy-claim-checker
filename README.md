@@ -33,9 +33,10 @@ The same functionality is available as `check(reference, answer)` in `checker.py
 ## How a verdict is reached
 
 1. Read the policy as short, standalone statements. Split answers at sentence boundaries and recognize simple joins such as “and the shop pays …”. Keep joins containing explicit conditions intact.
-2. Compare each claim with every policy statement. For a short support policy, this makes every line eligible as evidence. A complete match after case, whitespace, and terminal punctuation normalization earns `supported`.
+2. Compare each claim with every policy statement. For a short support policy, this makes every line eligible as evidence. A complete match after normalizing whitespace and trailing periods or exclamation marks earns `supported`. Exact matching preserves case so that coupon codes such as `SAVE` retain their spelling.
 3. Recognize one additional family of rules. “The shop pays the handling fee” and “The handling fee is paid by the shop” identify the same payer and expense. Under the demo's single-payer assumption, a rule assigning that expense to the other party earns `contradicted`. Different expenses cannot establish a conflict.
-4. Return `insufficient_evidence` when no rule verifies the claim. If the policy assigns the same expense to both parties, return that verdict with both quotes so the reader can inspect the conflict.
+4. The payment rule uses a small vocabulary of parties and expenses. When a policy sentence joins two complete, recognized payment rules, either one can supply evidence. The quote retains the full original sentence.
+5. Return `insufficient_evidence` when no rule verifies the claim. If the policy assigns the same expense to both parties, return that verdict with the evidence so the reader can inspect the conflict.
 
 ## Check the work
 
@@ -43,7 +44,7 @@ The same functionality is available as `check(reference, answer)` in `checker.py
 python -m unittest -v
 ```
 
-One test checks the verdicts, claim count, and exact evidence lines for all three demo answers. Another keeps the handling-fee claim fixed while changing the policy's payer. It also checks conflicting rules, different expenses, dropped eligibility conditions, altered deadlines, and negation.
+The tests check the three demo answers, their verdicts, and the exact evidence lines. One test keeps the handling-fee claim fixed while changing the policy's payer. Other cases cover conflicting rules, different expenses, dropped conditions, altered deadlines, negation, case-sensitive codes, and two payment rules on one line.
 
 ## Where it gets things wrong
 

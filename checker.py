@@ -29,28 +29,28 @@ def statements(text):
                 yield Evidence(number, part)
 
 
-def claims(answer):
+def clauses(sentence):
     # Split explicit subjects only. Conditions can govern both sides of a join.
     subject = r"(?:the\s+[\w-]+|we|you|they|customers?)"
     verb = r"(?:pay|pays|can|must|will|is|are|may|receive|receives|covers?)"
     join = rf",?\s+(?:and|but)\s+(?={subject}\s+{verb}\b)"
-    for sentence in statements(answer):
-        parts = [sentence.quote]
-        if not re.search(r"\b(if|unless|except|when|only|either|or)\b", sentence.quote, re.I):
-            parts = re.split(join, sentence.quote, flags=re.I)
-        yield from parts
+    scoped = r"\b(if|unless|except|when|only|either|or|that|whether|because)\b"
+    if re.search(scoped, sentence, re.I) or sentence.endswith("?"):
+        return [sentence]
+    return re.split(join, sentence, flags=re.I)
 
 
 def normalized(text):
-    return " ".join(text.casefold().rstrip(".! ").split())
+    return " ".join(text.rstrip(".! ").split())
 
 
 def payment(text):
     """Extract (payer, expense) from a complete, unconditional payment rule."""
     party = r"(?:the )?(?P<payer>customer|shop)"
-    expense = r"(?:the )?(?P<expense>(?:[a-z]+ ){0,3}(?:postage|shipping|fee|charge))"
-    active = re.fullmatch(rf"{party} pays (?:for )?{expense}", text)
-    passive = re.fullmatch(rf"{expense} is paid by {party}", text)
+    expense = (r"(?:the )?(?P<expense>(?:(?:return|delivery|handling|service) )?"
+               r"(?:postage|shipping|fee|charge))")
+    active = re.fullmatch(rf"{party} pays (?:for )?{expense}", text.casefold())
+    passive = re.fullmatch(rf"{expense} is paid by {party}", text.casefold())
     match = active or passive
     return (match["payer"], match["expense"]) if match else None
 
@@ -63,8 +63,15 @@ def check(reference, answer):
     for source in statements(reference):
         rule = normalized(source.quote)
         policy.append((source, rule, payment(rule)))
+        # Two complete payment clauses can share one source sentence.
+        parts = clauses(source.quote)
+        if len(parts) > 1:
+            payments = [payment(normalized(part)) for part in parts]
+            if all(payments):
+                policy.extend((source, None, item) for item in payments)
     results = []
-    for claim in claims(answer):
+    answer_claims = (part for source in statements(answer) for part in clauses(source.quote))
+    for claim in answer_claims:
         key = normalized(claim)
         claim_payment = payment(key)
         supporting, opposing = [], []

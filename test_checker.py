@@ -40,5 +40,27 @@ class CheckerTests(unittest.TestCase):
                 self.assertEqual([f.verdict for f in check(reference, answer)], [verdict])
 
 
+    def test_scope_and_literal_values(self):
+        cases = [
+            ("Use code SAVE.", "Use code save."),
+            ("The shop pays no fee.", "The customer pays no fee."),
+            (DEMO_POLICY, "It is false that returns are free and the customer pays return postage."),
+        ]
+        for reference, answer in cases:
+            with self.subTest(answer=answer):
+                findings = check(reference, answer)
+                self.assertEqual([(f.claim, f.verdict) for f in findings],
+                                 [(answer, "insufficient_evidence")])
+
+    def test_joined_payment_rules_preserve_the_whole_quote(self):
+        policy = "The customer pays return postage and the shop pays shipping."
+        for answer, verdict in [("Shipping is paid by the shop.", "supported"),
+                                ("The shop pays return postage.", "contradicted")]:
+            with self.subTest(answer=answer):
+                finding, = check(policy, answer)
+                self.assertEqual(finding.verdict, verdict)
+                self.assertEqual([(e.line, e.quote) for e in finding.evidence], [(1, policy)])
+
+
 if __name__ == "__main__":
     unittest.main()
